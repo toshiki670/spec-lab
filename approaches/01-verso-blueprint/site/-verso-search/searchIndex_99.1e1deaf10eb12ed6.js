@@ -1,0 +1,1 @@
+window.docContents[99].resolve({"/Blueprint-Summary/#________________________--Blueprint-Summary":{"contents":"\n\n","context":"返品ルールの仕様","header":"Blueprint Summary","id":"/Blueprint-Summary/#________________________--Blueprint-Summary"}});

@@ -1,0 +1,53 @@
+{"9": "<code>Nat</code>",
+ "8":
+ "<div class=\"docstring\"><p>The universe of propositions. <code>Prop ≡ Sort 0</code>.</p><p>Every proposition is propositionally equal to either <code>True</code> or <code>False</code>.</p></div>",
+ "7": "<code>«購入品»</code>",
+ "6": "<code>«返品できると書いてある» (p : «購入品») : Prop</code>",
+ "5": "<code>«購入品».«不良品» (self : «購入品») : Bool</code>",
+ "4":
+ "<code>Bool : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>The Boolean values, <code>true</code> and <code>false</code>.</p><p>Logically speaking, this is equivalent to <code>Prop</code> (the type of propositions). The distinction is\npublic important for programming: both propositions and their proofs are erased in the code generator,\nwhile <code>Bool</code> corresponds to the Boolean type in most programming languages and carries precisely one\nbit of run-time information.</p></div>",
+ "34":
+ "<div class=\"docstring\"><p>The <code>sorry</code> tactic is a temporary placeholder for an incomplete tactic proof,\nclosing the main goal using <code>exact sorry</code>.</p><p>This is intended for stubbing-out incomplete parts of a proof while still having a syntactically correct proof skeleton.\nLean will give a warning whenever a proof uses <code>sorry</code>, so you aren't likely to miss it,\nbut you can double check if a theorem depends on <code>sorry</code> by looking for <code>sorryAx</code> in the output\nof the <code>#print axioms my_thm</code> command, the axiom used by the implementation of <code>sorry</code>.</p></div>",
+ "33":
+ "<code>«返金は支払額以下» (p : «購入品») («支払額» : Nat) : «返金額» p «支払額» ≤ «支払額»</code>",
+ "32": "<code>«返金額» (p : «購入品») («支払額» : Nat) : Nat</code>",
+ "31":
+ "<code>LE.le.{u} {α : Type u} [self : LE α] : α → α → Prop</code><span class=\"sep\"></span><div class=\"docstring\"><p>The less-equal relation: <code>x ≤ y</code></p><p>Conventions for notations in identifiers:</p><ul><li>The recommended spelling of <code>≤</code> in identifiers is <code>le</code>.</li></ul></div>",
+ "30":
+ "<code>Iff (a b : Prop) : Prop</code><span class=\"sep\"></span><div class=\"docstring\"><p>If and only if, or logical bi-implication. <code>a ↔ b</code> means that <code>a</code> implies <code>b</code> and vice versa.\nBy <code>propext</code>, this implies that <code>a</code> and <code>b</code> are equal and hence any expression involving <code>a</code>\nis equivalent to the corresponding expression with <code>b</code> instead.</p><p>Conventions for notations in identifiers:</p><ul><li><p>The recommended spelling of <code>↔</code> in identifiers is <code>iff</code>.</p></li><li><p>The recommended spelling of <code>&lt;-&gt;</code> in identifiers is <code>iff</code> (prefer <code>↔</code> over <code>&lt;-&gt;</code>).</p></li></ul></div>",
+ "3": "<code>«購入品».«セール品» (self : «購入品») : Bool</code>",
+ "29": "<code>p.«セール品» = false</code>",
+ "28": "<code>p.«不良品» = false</code>",
+ "27":
+ "<code>«通常品は30日以内だけ» (p : «購入品») (h1 : p.«不良品» = false) (h2 : p.«セール品» = false) : «返品できる» p = true ↔ p.«経過日数» ≤ 30</code>",
+ "26":
+ "<code>Eq.{u_1} {α : Sort u_1} : α → α → Prop</code><span class=\"sep\"></span><div class=\"docstring\"><p>The equality relation. It has one introduction rule, <code>Eq.refl</code>.\nWe use <code>a = b</code> as notation for <code>Eq a b</code>.\nA fundamental property of equality is that it is an equivalence relation.</p><pre><code>variable (α : Type) (a b c d : α)\nvariable (hab : a = b) (hcb : c = b) (hcd : c = d)\n\nexample : a = d :=\n  Eq.trans (Eq.trans hab (Eq.symm hcb)) hcd\n</code></pre><p>Equality is much more than an equivalence relation, however. It has the important property that every assertion\nrespects the equivalence, in the sense that we can substitute equal expressions without changing the truth value.\nThat is, given <code>h1 : a = b</code> and <code>h2 : p a</code>, we can construct a proof for <code>p b</code> using substitution: <code>Eq.subst h1 h2</code>.\nExample:</p><pre><code>example (α : Type) (a b : α) (p : α → Prop)\n        (h1 : a = b) (h2 : p a) : p b :=\n  Eq.subst h1 h2\n\nexample (α : Type) (a b : α) (p : α → Prop)\n    (h1 : a = b) (h2 : p a) : p b :=\n  h1 ▸ h2\n</code></pre><p>The triangle in the second presentation is a macro built on top of <code>Eq.subst</code> and <code>Eq.symm</code>, and you can enter it by typing <code>\\t</code>.\nFor more information: <a href=\"https://lean-lang.org/theorem_proving_in_lean4/quantifiers_and_equality.html#equality\">Equality</a></p><p>Conventions for notations in identifiers:</p><ul><li>The recommended spelling of <code>=</code> in identifiers is <code>eq</code>.</li></ul></div>",
+ "25": "<code>p.«不良品» = true</code>",
+ "24":
+ "<code>«不良品は必ず返品できる» (p : «購入品») (h : p.«不良品» = true) : «返品できる» p = true</code>",
+ "23":
+ "<div class=\"docstring\"><p><code>if c then t else e</code> is notation for <code>ite c t e</code>, \"if-then-else\", which decides to\nreturn <code>t</code> or <code>e</code> depending on whether <code>c</code> is true or false. The explicit argument\n<code>c : Prop</code> does not have any actual computational content, but there is an additional\n<code>[Decidable c]</code> argument synthesized by typeclass inference which actually\ndetermines how to evaluate <code>c</code> to true or false. Write <code>if h : c then t else e</code>\ninstead for a \"dependent if-then-else\" <code>dite</code>, which allows <code>t</code>/<code>e</code> to use the fact\nthat <code>c</code> is true/false.</p><p>Conventions for notations in identifiers:</p><ul><li>The recommended spelling of <code>if c then t else e</code> in identifiers is <code>ite</code> (use <code>left</code> for <code>t</code> and <code>right</code> for <code>e</code>).</li></ul></div>",
+ "22": "<code>«返品できる» (p : «購入品») : Bool</code>",
+ "21":
+ "<code>Not (a : Prop) : Prop</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>Not p</code>, or <code>¬p</code>, is the negation of <code>p</code>. It is defined to be <code>p → False</code>,\nso if your goal is <code>¬p</code> you can use <code>intro h</code> to turn the goal into\n<code>h : p ⊢ False</code>, and if you have <code>hn : ¬p</code> and <code>h : p</code> then <code>hn h : False</code>\nand <code>(hn h).elim</code> will prove anything.\nFor more information: <a href=\"https://lean-lang.org/theorem_proving_in_lean4/propositions_and_proofs.html#propositional-logic\">Propositional Logic</a></p><p>Conventions for notations in identifiers:</p><ul><li>The recommended spelling of <code>¬</code> in identifiers is <code>not</code>.</li></ul></div>",
+ "20":
+ "<code>Bool.false : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The Boolean value <code>false</code>, not to be confused with the proposition <code>False</code>.</p></div>",
+ "2":
+ "<code>Nat : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>The natural numbers, starting at zero.</p><p>This type is special-cased by both the kernel and the compiler, and overridden with an efficient\nimplementation. Both use a fast arbitrary-precision arithmetic library (usually\n<a href=\"https://gmplib.org/\">GMP</a>); at runtime, <code>Nat</code> values that are sufficiently small are unboxed.</p></div>",
+ "19": "<code>«漏れがある» : ∃ p, ¬«返品できると書いてある» p ∧ ¬«返品できないと書いてある» p</code>",
+ "18":
+ "<div class=\"docstring\"><p>The <code>simp</code> tactic uses lemmas and hypotheses to simplify the main goal target or\nnon-dependent hypotheses. It has many variants:</p><ul><li><code>simp</code> simplifies the main goal target using lemmas tagged with the attribute <code>[simp]</code>.</li><li><code>simp [h₁, h₂, ..., hₙ]</code> simplifies the main goal target using the lemmas tagged\nwith the attribute <code>[simp]</code> and the given <code>hᵢ</code>'s, where the <code>hᵢ</code>'s are expressions.-</li><li>If an <code>hᵢ</code> is a defined constant <code>f</code>, then <code>f</code> is unfolded. If <code>f</code> has equational lemmas associated\nwith it (and is not a projection or a <code>reducible</code> definition), these are used to rewrite with <code>f</code>.</li><li><code>simp [*]</code> simplifies the main goal target using the lemmas tagged with the\nattribute <code>[simp]</code> and all hypotheses.</li><li><code>simp only [h₁, h₂, ..., hₙ]</code> is like <code>simp [h₁, h₂, ..., hₙ]</code> but does not use <code>[simp]</code> lemmas.</li><li><code>simp [-id₁, ..., -idₙ]</code> simplifies the main goal target using the lemmas tagged\nwith the attribute <code>[simp]</code>, but removes the ones named <code>idᵢ</code>.</li><li><code>simp at h₁ h₂ ... hₙ</code> simplifies the hypotheses <code>h₁ : T₁</code> ... <code>hₙ : Tₙ</code>. If\nthe target or another hypothesis depends on <code>hᵢ</code>, a new simplified hypothesis\n<code>hᵢ</code> is introduced, but the old one remains in the local context.</li><li><code>simp at *</code> simplifies all the hypotheses and the target.</li><li><code>simp [*] at *</code> simplifies target and all (propositional) hypotheses using the\nother hypotheses.</li></ul></div>",
+ "17":
+ "<code>And (a b : Prop) : Prop</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>And a b</code>, or <code>a ∧ b</code>, is the conjunction of propositions. It can be\nconstructed and destructed like a pair: if <code>ha : a</code> and <code>hb : b</code> then\n<code>⟨ha, hb⟩ : a ∧ b</code>, and if <code>h : a ∧ b</code> then <code>h.left : a</code> and <code>h.right : b</code>.</p><p>Conventions for notations in identifiers:</p><ul><li>The recommended spelling of <code>∧</code> in identifiers is <code>and</code>.</li></ul></div>",
+ "16": "<code>Bool</code>",
+ "15":
+ "<div class=\"docstring\"><p><code>by tac</code> constructs a term of the expected type by running the tactic(s) <code>tac</code>.</p></div>",
+ "14": "<code>«購入品».mk («経過日数» : Nat) («セール品» «不良品» : Bool) : «購入品»</code>",
+ "13":
+ "<code>Exists.intro.{u} {α : Sort u} {p : α → Prop} (w : α) (h : p w) : Exists p</code><span class=\"sep\"></span><div class=\"docstring\"><p>Existential introduction. If <code>a : α</code> and <code>h : p a</code>,\nthen <code>⟨a, h⟩</code> is a proof that <code>∃ x : α, p x</code>.</p></div>",
+ "12": "<code>«矛盾がある» : ∃ p, «返品できると書いてある» p ∧ «返品できないと書いてある» p</code>",
+ "11": "<code>«返品できないと書いてある» (p : «購入品») : Prop</code>",
+ "10":
+ "<code>Bool.true : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The Boolean value <code>true</code>, not to be confused with the proposition <code>True</code>.</p></div>",
+ "1": "<code>«購入品».«経過日数» (self : «購入品») : Nat</code>",
+ "0": "<code>«購入品» : Type</code>"}
