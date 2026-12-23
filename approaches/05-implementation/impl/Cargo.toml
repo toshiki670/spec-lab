@@ -1,0 +1,8 @@
+[package]
+name = "shop"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+# 権限と状態遷移を手書きせず、設計書から作った部品を使う
+shared = []
