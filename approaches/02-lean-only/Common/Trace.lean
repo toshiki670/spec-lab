@@ -19,27 +19,38 @@ private def Design.graph (d : Design) (source : Array String) (items : Array Ite
   let leftY (i : Nat) := mid i (lines.length + 1)
   let rightY (i : Nat) := mid i items.size
   let node (side : String) (y : Nat) (key : String) (small big : String) : Html :=
-    .element "div"
-      (#[("class", s!"node {side}"), ("style", s!"top:{y - 20}px"), ("data-key", key), ("title", big)])
-      (.seq #[el "small" [.text small], el "span" [.text big]])
+    html%{
+      <div class={s!"node {side}"} style={s!"top:{y - 20}px"} data-key={key} title={big}>
+        <small>{small}</small><span>{big}</span>
+      </div>}
   let left := (lines.zipIdx.map fun (l, i) =>
       node (if d.hidden.contains l then "left hidden" else "left") (leftY i) s!"L{l}"
         s!"個別・{l}行目" ((source[l - 1]?.getD "").trimAscii.toString))
     ++ [node "left common" (leftY lines.length) "L0" "共通" "Common/Page.lean"]
   let right := items.toList.zipIdx.map fun (it, i) =>
     node "right" (rightY i) s!"H{i}" it.label it.text
-  let edges := items.toList.zipIdx.flatMap fun (it, i) =>
+  let edges : List Html := items.toList.zipIdx.flatMap fun (it, i) =>
     (if it.lines.isEmpty then [0] else it.lines).map fun l =>
       let y := leftY (if l == 0 then lines.length else lines.idxOf l)
-      Html.element "path" #[("d", s!"M0 {y} C50 {y} 50 {rightY i} 100 {rightY i}"),
-        ("data-a", s!"L{l}"), ("data-b", s!"H{i}"), ("class", if l == 0 then "common" else "")] .empty
-  el "div" (cls := "scroll") [Html.element "div" #[("class", "graph"), ("style", s!"height:{height}px")] <| .seq <|
-    (left ++ right ++ [Html.element "svg" #[("viewBox", s!"0 0 100 {height}"), ("preserveAspectRatio", "none")]
-      (.seq edges.toArray)]).toArray]
+      html%{
+        <path d={s!"M0 {y} C50 {y} 50 {rightY i} 100 {rightY i}"} data-a={s!"L{l}"} data-b={s!"H{i}"}
+          class={if l == 0 then "common" else ""}></path>}
+  html%{
+    <div class="scroll">
+      <div class="graph" style={s!"height:{height}px"}>
+        {... left}
+        {... right}
+        <svg viewBox={s!"0 0 100 {height}"} preserveAspectRatio="none">{... edges}</svg>
+      </div>
+    </div>}
 
 private def simpleTable (heads : List String) (rows : List (List String)) : Html :=
-  el "table" [el "thead" [el "tr" (heads.map fun h => el "th" [.text h])],
-    el "tbody" (rows.map fun r => el "tr" (r.map fun c => el "td" [.text c]))]
+  let body : List Html := rows.map fun r => html%{<tr>{... bodyCells r}</tr>}
+  html%{
+    <table>
+      <thead><tr>{... headerCells heads}</tr></thead>
+      <tbody>{... body}</tbody>
+    </table>}
 
 private def lineList (ls : List Nat) : String :=
   if ls.isEmpty then "なし" else "、".intercalate (ls.map toString) ++ "行目"
@@ -97,18 +108,25 @@ body{max-width:60rem}td{vertical-align:top}
 "
 
 private def part (title lead : String) (body : Html) : Html :=
-  el "section" [el "h2" [.text title], el "p" [.text lead], body]
+  html%{
+    <section>
+      <h2>{title}</h2>
+      <p>{lead}</p>
+      {body}
+    </section>}
 
 /-- `source` は設計のLeanファイルの各行。 -/
 def Design.trace (d : Design) (source : Array String) : String :=
-  htmlFile s!"{d.title.text}の仕組み" traceCss [
-    el "h1" [.text s!"{d.title.text}：仕組みの確認"],
-    el "p" [.text "設計書がどう検査され、どう作られたかを見る資料です。設計書の一部ではありません。"],
-    part "処理の流れ" "原本から設計書までの段階です。" d.stages,
-    part "場合ごとの判定" s!"どの行が結論を決めたかを示します。行はDesigns/{d.module}.leanのものです。" d.caseTable,
-    part "証明していること" "「すべての場合」は有限個ですが、実際の日数などに上限はありません。その間を証明で埋めます。証明はCommon/Proof.leanにあります。" theorems,
-    part "Leanと設計書の対応" s!"左がDesigns/{d.module}.leanの行、右が設計書の表示です。項目に触れると、つながる相手だけが残ります。"
-      (d.graph source (collect (d.body d.hidden)).2),
-    el "script" [.raw js]]
+  let items := (collect (d.body d.hidden)).2
+  let file := s!"Designs/{d.module}.lean"
+  htmlFile s!"{d.title.text}の仕組み" traceCss <| html%{
+    <h1>{s!"{d.title.text}：仕組みの確認"}</h1>
+    <p>設計書がどう検査され、どう作られたかを見る資料です。設計書の一部ではありません。</p>
+    {part "処理の流れ" "原本から設計書までの段階です。" d.stages}
+    {part "場合ごとの判定" s!"どの行が結論を決めたかを示します。行は{file}のものです。" d.caseTable}
+    {part "証明していること" "「すべての場合」は有限個ですが、実際の日数などに上限はありません。その間を証明で埋めます。証明はCommon/Proof.leanにあります。" theorems}
+    {part "Leanと設計書の対応" s!"左が{file}の行、右が設計書の表示です。項目に触れると、つながる相手だけが残ります。"
+      (d.graph source items)}
+    <script>{Html.raw js}</script>}
 
 end Common
