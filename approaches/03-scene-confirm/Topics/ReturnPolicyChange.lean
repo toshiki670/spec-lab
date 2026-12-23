@@ -14,5 +14,6 @@ def topic : Topic where
     reading "変更前（30日まで）" (daysUpTo 30) (defectFirst (daysUpTo 30)),
     reading "変更後（60日まで）" (daysUpTo 60) (defectFirst (daysUpTo 60))]
   askAll := true
+  current := some ReturnPolicy.design
 
 end ReturnPolicyChange

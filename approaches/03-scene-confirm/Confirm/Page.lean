@@ -92,8 +92,9 @@ def Topic.page (t : Topic) (as : List Answer) : String :=
   let numberName := "・".intercalate <| t.axes.filterMap fun a => match a.values with
     | .number .. => some a.name
     | .choice _ => none
-  let status := if (t.problems as).isEmpty then "回答は記録済みで、意図は1つに決まっています。"
-    else "まだ確かめ終えていません。"
+  let status := if !({ t with current := none }.problems as).isEmpty then "まだ確かめ終えていません。"
+    else if (t.problems as).isEmpty then "回答は記録済みで、意図は1つに決まっています。"
+    else "回答は記録済みで、意図は1つに決まっています。ただし、今の仕様はまだ回答と合っていません。"
   let mistakeList : List Html := mistakes.map fun (m : String) => html%{<li>{m}</li>}
   let main : Html := if mistakes.isEmpty then html%{
       <h2>場面ごとに答える</h2>
