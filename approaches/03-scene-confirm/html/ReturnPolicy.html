@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>返品ルールの確認</title><style>
+body{margin:0 auto;max-width:44rem;padding:1.5rem 1rem 4rem;color:#1f2933;background:#fff;font:16px/1.8 system-ui,sans-serif}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.15rem;margin:2.5rem 0 0}p{margin:.3rem 0}
+blockquote{margin:.5rem 0;padding:.4rem 1rem;border-left:4px solid #9aa5b1}
+fieldset{border:1px solid #cbd2d9;border-radius:8px;margin:1rem 0;padding:.6rem 1rem 1rem}legend{font-weight:600;padding:0 .3rem}
+label{display:inline-block;margin:.3rem .5rem 0 0;padding:.4rem .8rem;border:1px solid #9aa5b1;border-radius:6px;cursor:pointer}
+label:has(:checked){border-color:#1d5fbf;background:#e6effb}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .3rem;border-bottom:1px solid #d5dbe1}th{font-size:.8rem;color:#52606d}
+td label{margin:0;padding:.1rem .6rem}#result{border:2px solid #1d5fbf;border-radius:8px;padding:1rem;margin-top:1rem}
+textarea{width:100%;height:9rem;box-sizing:border-box;font:12px/1.5 monospace}
+</style></head><body><h1>返品ルールの確認</h1><p>もとの言葉：</p><blockquote>30日以内なら返品できる。セール品は返品できない。不良品は返品できる。</blockquote><p>まだ確かめ終えていません。</p><h2>場面ごとに答える</h2><p>あなたなら、どうしますか。</p><fieldset><legend>質問1</legend><p>不良品のセール品を、受け取ってから31日で返品したいと言われました。</p><label><input type="radio" name="q0" value="返品できる"/> 返品できる</label><label><input type="radio" name="q0" value="返品できない"/> 返品できない</label><label><input type="radio" name="q0" value/> 決められない</label></fieldset><fieldset><legend>質問2</legend><p>良品の通常品を、受け取ってから30日で返品したいと言われました。</p><label><input type="radio" name="q1" value="返品できる"/> 返品できる</label><label><input type="radio" name="q1" value="返品できない"/> 返品できない</label><label><input type="radio" name="q1" value/> 決められない</label></fieldset><fieldset><legend>質問3</legend><p>不良品の通常品を、受け取ってから31日で返品したいと言われました。</p><label><input type="radio" name="q2" value="返品できる"/> 返品できる</label><label><input type="radio" name="q2" value="返品できない"/> 返品できない</label><label><input type="radio" name="q2" value/> 決められない</label></fieldset><h2>まとめて確かめる</h2><p>次の結論で合っていますか。違うものがあれば「違う」に印を付けてください。</p><table><thead><tr><th>場面</th><th>受取からの日数</th><th>結論</th><th></th></tr></thead><tbody><tr><td>良品・通常品</td><td>29日</td><td>返品できる</td><td><label><input type="checkbox" class="wrong"/> 違う</label></td></tr><tr><td>良品・通常品</td><td>31日</td><td>返品できない</td><td><label><input type="checkbox" class="wrong"/> 違う</label></td></tr><tr><td>良品・セール品</td><td>29日、30日、31日</td><td>返品できない</td><td><label><input type="checkbox" class="wrong"/> 違う</label></td></tr><tr><td>不良品・通常品</td><td>29日、30日</td><td>返品できる</td><td><label><input type="checkbox" class="wrong"/> 違う</label></td></tr></tbody></table><p><label><input type="checkbox" id="done"/> 全部見た</label></p><h2>結果</h2><div id="result"></div><script type="application/json" id="data">{"candidates":[{"answers":["返品できる","返品できる","返品できる"],"name":"不良品なら、セール品でも期限後でも返品できる"},{"answers":["返品できない","返品できる","返品できる"],"name":"セール品は、不良品でも返品できない"},{"answers":["返品できない","返品できる","返品できない"],"name":"期限を過ぎたら、不良品でも返品できない"},{"answers":["返品できる","返品できない","返品できる"],"name":"期限は29日目まで（30日目は含まない）"}],"file":"ReturnPolicy","questions":[{"返品できない":"    { given := [.value \"商品の状態\" \"不良品\", .value \"商品の種類\" \"セール品\", .num \"受取からの日数\" 31], out := \"返品できない\" }","返品できる":"    { given := [.value \"商品の状態\" \"不良品\", .value \"商品の種類\" \"セール品\", .num \"受取からの日数\" 31], out := \"返品できる\" }"},{"返品できない":"    { given := [.value \"商品の状態\" \"良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 30], out := \"返品できない\" }","返品できる":"    { given := [.value \"商品の状態\" \"良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 30], out := \"返品できる\" }"},{"返品できない":"    { given := [.value \"商品の状態\" \"不良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 31], out := \"返品できない\" }","返品できる":"    { given := [.value \"商品の状態\" \"不良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 31], out := \"返品できる\" }"}],"shared":[["    { given := [.value \"商品の状態\" \"良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 29], out := \"返品できる\" }"],["    { given := [.value \"商品の状態\" \"良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 31], out := \"返品できない\" }"],["    { given := [.value \"商品の状態\" \"良品\", .value \"商品の種類\" \"セール品\", .num \"受取からの日数\" 29], out := \"返品できない\" }","    { given := [.value \"商品の状態\" \"良品\", .value \"商品の種類\" \"セール品\", .num \"受取からの日数\" 30], out := \"返品できない\" }","    { given := [.value \"商品の状態\" \"良品\", .value \"商品の種類\" \"セール品\", .num \"受取からの日数\" 31], out := \"返品できない\" }"],["    { given := [.value \"商品の状態\" \"不良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 29], out := \"返品できる\" }","    { given := [.value \"商品の状態\" \"不良品\", .value \"商品の種類\" \"通常品\", .num \"受取からの日数\" 30], out := \"返品できる\" }"]],"sharedNames":["「良品・通常品・29日」","「良品・通常品・31日」","「良品・セール品・29日、30日、31日」","「不良品・通常品・29日、30日」"]}</script><script>
+const D=JSON.parse(document.getElementById('data').textContent),R=document.getElementById('result');
+const P=(t,b)=>{const e=document.createElement(b?'strong':'p');e.textContent=t;if(!b)return e;const p=document.createElement('p');p.append(e);return p};
+function update(){
+ const a=D.questions.map((q,i)=>document.querySelector('input[name=q'+i+']:checked')?.value);
+ const done=document.getElementById('done').checked,wrong=[...document.querySelectorAll('.wrong')].map(x=>x.checked);
+ const left=a.filter(x=>x===undefined).length+(done?0:1);
+ if(left){R.replaceChildren(P('あと'+left+'か所の回答が必要です。'));return}
+ const unsure=a.filter(x=>x==='').length;
+ const ok=wrong.some(x=>x)?[]:D.candidates.filter(c=>a.every((x,i)=>x===''||x===c.answers[i]));
+ const out=[];
+ if(!ok.length)out.push(P('どの案も、回答と合いません。',1),P('用意した読み方に、あなたの意図が入っていません。案を作り直す必要があります。'));
+ else if(ok.length>1)out.push(P('まだ1つに絞れません。',1),P('残っている案：'+ok.map(c=>c.name).join('／')));
+ else out.push(P('あなたの意図に合う案',1),P(ok[0].name));
+ if(unsure)out.push(P('「決められない」が'+unsure+'件あります。未決事項として扱います。'));
+ const lines=[];a.forEach((x,i)=>{if(x)lines.push(D.questions[i][x])});D.shared.forEach((s,i)=>{if(!wrong[i])lines.push(...s)});
+ const t=document.createElement('textarea');t.readOnly=true;t.value='('+JSON.stringify(D.file)+', [\n'+lines.join(',\n')+'])';
+ out.push(P('回答の記録（この文字をチャットに貼ると、Answers.leanに記録できます）'));
+ if(wrong.some(x=>x))out.push(P('「違う」とした場面は'+D.sharedNames.filter((_,i)=>wrong[i]).join('、')+'です。'));
+ out.push(t);R.replaceChildren(...out)}
+document.addEventListener('change',update);update();
+</script></body></html>
