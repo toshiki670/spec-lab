@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注文の状態遷移</title>
+<style>
+body{margin:0 auto;max-width:46rem;padding:2rem 1rem 4rem;color:#1f2933;background:#fff;font:16px/1.8 system-ui,sans-serif}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.2rem;margin:2.5rem 0 .3rem}p{margin:.4rem 0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid #d5dbe1}th{font-size:.85rem;color:#52606d}
+[data-lean]::after{content:"Lean: " attr(data-lean);display:block;color:#52606d;font:12px/1.6 monospace}
+pre{overflow-x:auto;padding:.8rem 1rem;background:#f3f5f7;border-radius:6px;font:13px/1.6 monospace}
+</style>
+</head>
+<body>
+<h1>注文の状態遷移</h1>
+<p>注文がどの順序で進むかを定める。</p>
+<h2>状態と操作</h2>
+<table>
+<thead><tr><th>今の状態</th><th>支払う</th><th>発送する</th><th>取り消す</th><th>返金する</th></tr></thead>
+<tbody>
+<tr><td>受付</td><td>支払済になる</td><td>－</td><td>取消になる</td><td>－</td></tr>
+<tr><td>支払済</td><td>－</td><td>発送済になる</td><td>－</td><td>返金済になる</td></tr>
+<tr><td>発送済</td><td>－</td><td>－</td><td>－</td><td>返金済になる</td></tr>
+<tr><td>取消</td><td>－</td><td>－</td><td>－</td><td>－</td></tr>
+<tr><td>返金済</td><td>－</td><td>－</td><td>－</td><td>－</td></tr>
+</tbody>
+</table>
+<p>「－」の操作は受け付けない。</p>
+<pre><code class="language-lean">namespace Shop
+
+/-- 受付、支払済、発送済、取消、返金済 -/
+inductive State
+  | received | paid | shipped | canceled | refunded
+  deriving DecidableEq
+
+/-- 支払う、発送する、取り消す、返金する -/
+inductive Op
+  | pay | ship | cancel | refund
+  deriving DecidableEq
+
+def next : State → Op → Option State
+  | .received, .pay =&gt; some .paid
+  | .received, .cancel =&gt; some .canceled
+  | .paid, .ship =&gt; some .shipped
+  | .paid, .refund =&gt; some .refunded
+  | .shipped, .refund =&gt; some .refunded
+  | .received, .ship | .received, .refund
+  | .paid, .pay | .paid, .cancel
+  | .shipped, .pay | .shipped, .ship | .shipped, .cancel
+  | .canceled, _ | .refunded, _ =&gt; none
+
+/-- 操作を順に行う。受け付けない操作が1つでもあれば `none`。 -/
+def run : State → List Op → Option State
+  | s, [] =&gt; some s
+  | s, op :: ops =&gt; (next s op).bind (run · ops)
+</code></pre>
+<h2>不変条件</h2>
+<p>どんな操作を、どんな順序で、何回行っても成り立つ。</p>
+<ul>
+<li data-lean="Shop.shipped_only_after_pay">支払いのない注文は、発送済にならない。</li>
+<li data-lean="Shop.refunded_only_after_pay">支払いのない注文は、返金済にならない。</li>
+<li data-lean="Shop.refund_at_most_once">1つの注文の返金は、多くても1回である。</li>
+<li data-lean="Shop.finished_never_moves">取消と返金済の注文は、もう変わらない。</li>
+</ul>
+<pre><code class="language-lean">theorem finished_never_moves (op : Op) : next .canceled op = none ∧ next .refunded op = none := by
+  cases op &lt;;&gt; simp [next]
+
+private theorem stuck {s t : State} (hs : ∀ op, next s op = none) :
+    ∀ {ops : List Op}, run s ops = some t → ops = [] ∧ t = s
+  | [], h =&gt; by simp_all [run]
+  | op :: ops, h =&gt; by simp [run, hs op] at h
+
+private theorem needs_pay {ops : List Op} {t : State} (h : run .received ops = some t)
+    (h1 : t ≠ .received) (h2 : t ≠ .canceled) : Op.pay ∈ ops := by
+  cases ops with
+  | nil =&gt; simp_all [run]
+  | cons op ops =&gt;
+    cases op &lt;;&gt; simp [run, next] at h ⊢
+    exact absurd (stuck (fun op =&gt; (finished_never_moves op).1) h).2 h2
+
+theorem shipped_only_after_pay (ops : List Op) (h : run .received ops = some .shipped) :
+    Op.pay ∈ ops := needs_pay h (by simp) (by simp)
+
+theorem refunded_only_after_pay (ops : List Op) (h : run .received ops = some .refunded) :
+    Op.pay ∈ ops := needs_pay h (by simp) (by simp)
+
+theorem refund_at_most_once (ops : List Op) (s t : State) (h : run s ops = some t) :
+    ops.count .refund ≤ 1 := by
+  induction ops generalizing s with
+  | nil =&gt; simp
+  | cons op ops ih =&gt;
+    cases hn : next s op with
+    | none =&gt; simp [run, hn] at h
+    | some s' =&gt;
+      simp only [run, hn, Option.bind_some] at h
+      by_cases hr : op = .refund
+      · subst hr
+        have : s' = .refunded := by cases s &lt;;&gt; simp_all [next]
+        subst this
+        simp [(stuck (fun op =&gt; (finished_never_moves op).2) h).1]
+      · simpa [List.count_cons, hr] using ih s' h
+
+end Shop
+</code></pre>
+</body>
+</html>

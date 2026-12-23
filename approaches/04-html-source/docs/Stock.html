@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在庫の整合性</title>
+<style>
+body{margin:0 auto;max-width:46rem;padding:2rem 1rem 4rem;color:#1f2933;background:#fff;font:16px/1.8 system-ui,sans-serif}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.2rem;margin:2.5rem 0 .3rem}p{margin:.4rem 0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid #d5dbe1}th{font-size:.85rem;color:#52606d}
+[data-lean]::after{content:"Lean: " attr(data-lean);display:block;color:#52606d;font:12px/1.6 monospace}
+pre{overflow-x:auto;padding:.8rem 1rem;background:#f3f5f7;border-radius:6px;font:13px/1.6 monospace}
+</style>
+</head>
+<body>
+<h1>在庫の整合性</h1>
+<p>商品1種類の在庫の数え方を定める。</p>
+<h2>在庫の動き</h2>
+<table>
+<thead><tr><th>操作</th><th>すること</th><th>受け付けない場合</th></tr></thead>
+<tbody>
+<tr><td>入荷する</td><td>在庫数を増やす</td><td>－</td></tr>
+<tr><td>引き当てる</td><td>注文のために確保した数を増やす</td><td>確保していない在庫が足りない</td></tr>
+<tr><td>引当を戻す</td><td>確保した数を減らす</td><td>確保した数より多い</td></tr>
+<tr><td>出荷する</td><td>在庫数と確保した数を減らし、出荷数を増やす</td><td>確保した数より多い</td></tr>
+</tbody>
+</table>
+<p>受け付けない操作は、何も変えない。</p>
+<pre><code class="language-lean">namespace Shop
+
+/-- 在庫数、確保した数、出荷数 -/
+structure Stock where
+  onHand : Nat := 0
+  reserved : Nat := 0
+  shipped : Nat := 0
+
+inductive Move
+  | receive (n : Nat) | reserve (n : Nat) | release (n : Nat) | ship (n : Nat)
+
+def move (s : Stock) : Move → Stock
+  | .receive n =&gt; { s with onHand := s.onHand + n }
+  | .reserve n =&gt; if s.reserved + n ≤ s.onHand then { s with reserved := s.reserved + n } else s
+  | .release n =&gt; if n ≤ s.reserved then { s with reserved := s.reserved - n } else s
+  | .ship n =&gt;
+    if n ≤ s.reserved then
+      { onHand := s.onHand - n, reserved := s.reserved - n, shipped := s.shipped + n }
+    else s
+
+/-- 入荷した数。 -/
+def received : Move → Nat
+  | .receive n =&gt; n
+  | _ =&gt; 0
+</code></pre>
+<h2>不変条件</h2>
+<p>在庫が空の状態から、どんな操作を何回行っても成り立つ。</p>
+<ul>
+<li data-lean="Shop.never_oversold">確保した数は、在庫数を超えない。</li>
+<li data-lean="Shop.nothing_disappears">在庫数と出荷数の合計は、入荷した数の合計と等しい。</li>
+</ul>
+<pre><code class="language-lean">private theorem move_keeps (s : Stock) (m : Move) (h : s.reserved ≤ s.onHand) :
+    (move s m).reserved ≤ (move s m).onHand ∧
+    (move s m).onHand + (move s m).shipped = s.onHand + s.shipped + received m := by
+  cases m &lt;;&gt; simp only [move, received] &lt;;&gt; (try split) &lt;;&gt; (try dsimp only) &lt;;&gt; omega
+
+private theorem moves_keep (ms : List Move) : ∀ s : Stock, s.reserved ≤ s.onHand →
+    (ms.foldl move s).reserved ≤ (ms.foldl move s).onHand ∧
+    (ms.foldl move s).onHand + (ms.foldl move s).shipped
+      = s.onHand + s.shipped + (ms.map received).sum := by
+  induction ms with
+  | nil =&gt; intro s h; simp [h]
+  | cons m ms ih =&gt;
+    intro s h
+    have one := move_keeps s m h
+    have rest := ih (move s m) one.1
+    simp only [List.foldl_cons, List.map_cons, List.sum_cons]
+    exact ⟨rest.1, by omega⟩
+
+theorem never_oversold (ms : List Move) : (ms.foldl move {}).reserved ≤ (ms.foldl move {}).onHand :=
+  (moves_keep ms {} (by simp)).1
+
+theorem nothing_disappears (ms : List Move) :
+    (ms.foldl move {}).onHand + (ms.foldl move {}).shipped = (ms.map received).sum := by
+  simpa using (moves_keep ms {} (by simp)).2
+
+end Shop
+</code></pre>
+</body>
+</html>

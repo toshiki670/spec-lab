@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>決済通知の形式と受け取り</title>
+<style>
+body{margin:0 auto;max-width:46rem;padding:2rem 1rem 4rem;color:#1f2933;background:#fff;font:16px/1.8 system-ui,sans-serif}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.2rem;margin:2.5rem 0 .3rem}p{margin:.4rem 0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid #d5dbe1}th{font-size:.85rem;color:#52606d}
+[data-lean]::after{content:"Lean: " attr(data-lean);display:block;color:#52606d;font:12px/1.6 monospace}
+pre{overflow-x:auto;padding:.8rem 1rem;background:#f3f5f7;border-radius:6px;font:13px/1.6 monospace}
+</style>
+</head>
+<body>
+<h1>決済通知の形式と受け取り</h1>
+<p>決済会社から届く通知の形式と、受け取ったときの動きを定める。注文の状態は「注文の状態遷移」のものを使う。</p>
+<h2>通知の形式</h2>
+<p>全部で8バイト。前の4バイトが注文番号、後ろの4バイトが金額。どちらも大きい桁を先に並べる。</p>
+<p>4バイトに入らない数（4,294,967,296以上）は、送らずに誤りとする。</p>
+<ul>
+<li data-lean="Shop.decode_encode">通知に変換したものを読み戻すと、必ず元の内容に戻る。</li>
+<li data-lean="Shop.too_large_is_refused">4バイトに入らない数は、桁を落とさず、必ず誤りにする。</li>
+</ul>
+<pre><code class="language-lean">import Docs.OrderState
+
+namespace Shop
+
+structure Notice where
+  order : Nat
+  amount : Nat
+  deriving DecidableEq
+
+def limit : Nat := 4294967296
+
+def toBytes (n : Nat) : List Nat :=
+  [n / 16777216 % 256, n / 65536 % 256, n / 256 % 256, n % 256]
+
+def encode (m : Notice) : Option (List Nat) :=
+  if m.order &lt; limit ∧ m.amount &lt; limit then some (toBytes m.order ++ toBytes m.amount) else none
+
+def decode : List Nat → Option Notice
+  | [a, b, c, d, e, f, g, h] =&gt;
+    some ⟨a * 16777216 + b * 65536 + c * 256 + d, e * 16777216 + f * 65536 + g * 256 + h⟩
+  | _ =&gt; none
+
+private theorem fromBytes (n : Nat) (h : n &lt; limit) :
+    n / 16777216 % 256 * 16777216 + n / 65536 % 256 * 65536 + n / 256 % 256 * 256 + n % 256 = n := by
+  unfold limit at h
+  omega
+
+theorem decode_encode (m : Notice) (bytes : List Nat) (h : encode m = some bytes) :
+    decode bytes = some m := by
+  unfold encode at h
+  split at h
+  · rename_i hm
+    cases h
+    simp [toBytes, decode, fromBytes _ hm.1, fromBytes _ hm.2]
+  · simp at h
+
+theorem too_large_is_refused (m : Notice) (h : limit ≤ m.order ∨ limit ≤ m.amount) :
+    encode m = none := by
+  unfold encode
+  split &lt;;&gt; first | omega | rfl
+</code></pre>
+<h2>受け取ったときの動き</h2>
+<p>次のすべてを満たす通知だけを受け付け、注文を支払済にする。それ以外は、何も変えない。</p>
+<ul>
+<li>署名が正しい</li>
+<li>注文番号と金額が、注文と一致する</li>
+<li>注文が、支払いを受け付ける状態である</li>
+</ul>
+<ul>
+<li data-lean="Shop.bad_signature_changes_nothing">署名が正しくない通知は、何も変えない。</li>
+<li data-lean="Shop.wrong_content_changes_nothing">注文番号か金額が注文と違う通知は、何も変えない。</li>
+<li data-lean="Shop.duplicate_changes_nothing">同じ通知が2回届いても、1回のときと同じ結果になる。</li>
+</ul>
+<p>前提：署名を確かめる方法（<code>verify</code>）そのものの強さは、ここでは証明しない。実績のある暗号の部品を使う。</p>
+<pre><code class="language-lean">/-- `verify` は、通知の中身と署名を受け取り、署名が正しいかを返す。 -/
+def receive (verify : List Nat → List Nat → Bool) (expected : Notice)
+    (bytes signature : List Nat) (s : State) : State :=
+  if verify bytes signature ∧ decode bytes = some expected then (next s .pay).getD s else s
+
+theorem bad_signature_changes_nothing (verify) (expected : Notice) (bytes signature : List Nat)
+    (s : State) (h : verify bytes signature = false) :
+    receive verify expected bytes signature s = s := by
+  simp [receive, h]
+
+theorem wrong_content_changes_nothing (verify) (expected : Notice) (bytes signature : List Nat)
+    (s : State) (h : decode bytes ≠ some expected) :
+    receive verify expected bytes signature s = s := by
+  simp [receive, h]
+
+theorem duplicate_changes_nothing (verify) (expected : Notice) (bytes signature : List Nat) (s : State) :
+    receive verify expected bytes signature (receive verify expected bytes signature s)
+      = receive verify expected bytes signature s := by
+  unfold receive
+  split &lt;;&gt; cases s &lt;;&gt; simp [next]
+
+end Shop
+</code></pre>
+</body>
+</html>

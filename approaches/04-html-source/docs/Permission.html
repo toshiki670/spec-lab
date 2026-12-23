@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注文の権限</title>
+<style>
+body{margin:0 auto;max-width:46rem;padding:2rem 1rem 4rem;color:#1f2933;background:#fff;font:16px/1.8 system-ui,sans-serif}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.2rem;margin:2.5rem 0 .3rem}p{margin:.4rem 0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid #d5dbe1}th{font-size:.85rem;color:#52606d}
+[data-lean]::after{content:"Lean: " attr(data-lean);display:block;color:#52606d;font:12px/1.6 monospace}
+pre{overflow-x:auto;padding:.8rem 1rem;background:#f3f5f7;border-radius:6px;font:13px/1.6 monospace}
+</style>
+</head>
+<body>
+<h1>注文の権限</h1>
+<p>誰が、どの注文に、何をしてよいかを定める。注文の状態と操作は「注文の状態遷移」のものを使う。</p>
+<h2>できること</h2>
+<table>
+<thead><tr><th>操作</th><th>購入者（自分の注文だけ）</th><th>店員</th><th>管理者</th><th>注文の状態</th></tr></thead>
+<tbody>
+<tr><td>見る</td><td>○</td><td>○</td><td>○</td><td>すべて</td></tr>
+<tr><td>支払う</td><td>○</td><td>－</td><td>－</td><td>受付</td></tr>
+<tr><td>取り消す</td><td>○</td><td>○</td><td>○</td><td>受付</td></tr>
+<tr><td>発送する</td><td>－</td><td>○</td><td>○</td><td>支払済</td></tr>
+<tr><td>返金する</td><td>－</td><td>－</td><td>○</td><td>支払済、発送済</td></tr>
+</tbody>
+</table>
+<pre><code class="language-lean">import Docs.OrderState
+
+namespace Shop
+
+/-- 購入者、店員、管理者 -/
+inductive Role
+  | customer | staff | admin
+  deriving DecidableEq
+
+structure User where
+  id : Nat
+  role : Role
+
+structure Order where
+  owner : Nat
+  state : State
+
+def isOwner (u : User) (o : Order) : Bool := u.role == .customer &amp;&amp; u.id == o.owner
+
+def canView (u : User) (o : Order) : Bool := isOwner u o || u.role == .staff || u.role == .admin
+
+def allowed (u : User) (o : Order) : Op → Bool
+  | .pay =&gt; isOwner u o &amp;&amp; o.state == .received
+  | .cancel =&gt; (isOwner u o || u.role == .staff || u.role == .admin) &amp;&amp; o.state == .received
+  | .ship =&gt; (u.role == .staff || u.role == .admin) &amp;&amp; o.state == .paid
+  | .refund =&gt; u.role == .admin &amp;&amp; (o.state == .paid || o.state == .shipped)
+</code></pre>
+<h2>不変条件</h2>
+<ul>
+<li data-lean="Shop.only_admin_refunds">返金できるのは管理者だけである。</li>
+<li data-lean="Shop.others_order_is_closed">購入者は、他人の注文を見ることも、操作することもできない。</li>
+<li data-lean="Shop.allowed_is_possible">権限で許す操作は、状態遷移でも必ず受け付けられる。</li>
+<li data-lean="Shop.changing_needs_view">操作できる人は、その注文を見ることもできる。</li>
+</ul>
+<pre><code class="language-lean">theorem only_admin_refunds (u : User) (o : Order) (h : allowed u o .refund) : u.role = .admin := by
+  simp_all [allowed]
+
+theorem others_order_is_closed (u : User) (o : Order) (hr : u.role = .customer) (ho : u.id ≠ o.owner) :
+    canView u o = false ∧ ∀ op, allowed u o op = false := by
+  refine ⟨by simp [canView, isOwner, hr, ho], fun op =&gt; ?_⟩
+  cases op &lt;;&gt; simp [allowed, isOwner, hr, ho]
+
+theorem allowed_is_possible (u : User) (o : Order) (op : Op) (h : allowed u o op) :
+    (next o.state op).isSome := by
+  cases op &lt;;&gt; cases hs : o.state &lt;;&gt; simp_all [allowed, next]
+
+theorem changing_needs_view (u : User) (o : Order) (op : Op) (h : allowed u o op) : canView u o := by
+  cases op &lt;;&gt; cases hr : u.role &lt;;&gt; simp_all [allowed, canView, isOwner]
+
+end Shop
+</code></pre>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>支払額と返金額</title>
+<style>
+body{margin:0 auto;max-width:46rem;padding:2rem 1rem 4rem;color:#1f2933;background:#fff;font:16px/1.8 system-ui,sans-serif}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.2rem;margin:2.5rem 0 .3rem}p{margin:.4rem 0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid #d5dbe1}th{font-size:.85rem;color:#52606d}
+[data-lean]::after{content:"Lean: " attr(data-lean);display:block;color:#52606d;font:12px/1.6 monospace}
+pre{overflow-x:auto;padding:.8rem 1rem;background:#f3f5f7;border-radius:6px;font:13px/1.6 monospace}
+</style>
+</head>
+<body>
+<h1>支払額と返金額</h1>
+<p>割引、税、返金の計算を定める。金額はすべて円の整数で扱う。</p>
+<h2>計算</h2>
+<table>
+<thead><tr><th>項目</th><th>計算</th><th>端数</th></tr></thead>
+<tbody>
+<tr><td>小計</td><td>単価×個数の合計</td><td>－</td></tr>
+<tr><td>割引額</td><td>小計×割引率（％）</td><td>切り捨て</td></tr>
+<tr><td>税額</td><td>（小計－割引額）×10％</td><td>切り捨て</td></tr>
+<tr><td>支払額</td><td>小計－割引額＋税額</td><td>－</td></tr>
+</tbody>
+</table>
+<p data-lean="Shop.price_example">例：1,980円の品を2個と500円の品を1個、割引率10％なら、支払額は4,415円。</p>
+<p>返金は何回かに分けてよい。返金の合計が支払額を超える申請は受け付けない。</p>
+<pre><code class="language-lean">namespace Shop
+
+structure Item where
+  price : Nat
+  count : Nat
+
+def subtotal (items : List Item) : Nat := (items.map fun i =&gt; i.price * i.count).sum
+def discount (sub rate : Nat) : Nat := sub * rate / 100
+def tax (amount : Nat) : Nat := amount * 10 / 100
+def payment (sub rate : Nat) : Nat :=
+  let amount := sub - discount sub rate
+  amount + tax amount
+
+theorem price_example : payment (subtotal [⟨1980, 2⟩, ⟨500, 1⟩]) 10 = 4415 := by decide
+
+/-- 返金を1件申請したあとの、返金の合計。 -/
+def refund (paid done request : Nat) : Nat :=
+  if done + request ≤ paid then done + request else done
+</code></pre>
+<h2>不変条件</h2>
+<ul>
+<li data-lean="Shop.discount_never_exceeds">割引率が100％以下なら、割引額は小計を超えない。</li>
+<li data-lean="Shop.higher_rate_never_costs_more">割引率を上げて、支払額が増えることはない。</li>
+<li data-lean="Shop.tax_error_under_one_yen">税額の端数処理による差は、1円未満である。</li>
+<li data-lean="Shop.refund_never_exceeds">何回返金を申請しても、返金の合計は支払額を超えない。</li>
+</ul>
+<pre><code class="language-lean">theorem discount_never_exceeds (sub rate : Nat) (h : rate ≤ 100) : discount sub rate ≤ sub := by
+  have := Nat.mul_le_mul_left sub h
+  unfold discount
+  omega
+
+theorem higher_rate_never_costs_more (sub low high : Nat) (h : low ≤ high) :
+    payment sub high ≤ payment sub low := by
+  have := Nat.mul_le_mul_left sub h
+  simp only [payment, discount, tax]
+  omega
+
+theorem tax_error_under_one_yen (amount : Nat) :
+    tax amount * 100 ≤ amount * 10 ∧ amount * 10 &lt; (tax amount + 1) * 100 := by
+  unfold tax
+  omega
+
+theorem refund_never_exceeds (paid : Nat) (requests : List Nat) :
+    requests.foldl (refund paid) 0 ≤ paid := by
+  suffices ∀ done, done ≤ paid → requests.foldl (refund paid) done ≤ paid from this 0 (by omega)
+  induction requests with
+  | nil =&gt; simp
+  | cons r rs ih =&gt;
+    intro done h
+    apply ih
+    unfold refund
+    split &lt;;&gt; omega
+
+end Shop
+</code></pre>
+</body>
+</html>
