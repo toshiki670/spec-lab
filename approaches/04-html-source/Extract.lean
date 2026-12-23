@@ -38,6 +38,23 @@ partial def unescape (line : Nat) : List Char → Except (Nat × String) (List C
     | none => .error (line, "コードブロックの中の「&」は「&amp;」と書いてください。")
   | c :: cs => return c :: (← unescape (if c == '\n' then line + 1 else line) cs)
 
+/-- 表のマス目を、改行の位置を保ってLeanの並びにする。印の付いたタグは、見た目を変えられるので認めない。 -/
+partial def table (line : Nat) : List Char → Except (Nat × String) String
+  | [] => .ok ""
+  | '<' :: cs => do
+    let some (t, rest) := upTo ['>'] cs | throw (line, "タグが閉じていません。")
+    match String.ofList t with
+    | "thead" | "/thead" | "tbody" | "/tbody" => table line rest
+    | "tr" => return "[" ++ (← table line rest)
+    | "/tr" => return "], " ++ (← table line rest)
+    | "th" | "td" =>
+      let some (cell, rest) := upTo ['<', '/', 't'] rest | throw (line, "マス目が閉じていません。")
+      let text := String.ofList (← unescape line cell)
+      return text.quote ++ ", " ++ blank cell ++ (← table (line + lines cell) (rest.drop 2))
+    | t => throw (line, s!"検査する表の中に「<{t}>」は書けません。")
+  | '\n' :: cs => return "\n" ++ (← table (line + 1) cs)
+  | c :: cs => if c.isWhitespace then table line cs else throw (line, "マス目の外に文字があります。")
+
 partial def scan (line : Nat) (text : List Char) (f : Found) : Found :=
   let fail (m : String) : Found := { f with errors := f.errors.push (line, m) }
   match text with
@@ -54,7 +71,28 @@ partial def scan (line : Nat) (text : List Char) (f : Found) : Found :=
         | [_, v] => { f with refs := f.refs.push ((v.splitOn "\"").headD "", line) }
         | _ => f
       let line := line + lines t
-      if tag == "code class=\"language-lean\"" then
+      if tag.startsWith "table data-lean-table=\"" then
+        match upTo "</table>".toList rest with
+        | none => { f with errors := f.errors.push (line, "表が閉じていません。") }
+        | some (c, rest) =>
+          let name := ((tag.splitOn "\"")[1]?).getD ""
+          match table line c with
+          | .ok rows => scan (line + lines c) rest { f with code := f.code ++ s!"rights_table {name} [" ++ rows ++ "] " }
+          | .error e => scan (line + lines c) rest { f with code := f.code ++ blank c, errors := f.errors.push e }
+      else if tag == "li data-lean-claim" then
+        match upTo "</li>".toList rest with
+        | none => { f with errors := f.errors.push (line, "文が閉じていません。") }
+        | some (c, rest) =>
+          match unescape line c with
+          | .ok text =>
+            let text := String.ofList text
+            scan (line + lines c) rest { f with
+              code := f.code ++ "claim " ++ text.quote ++ blank c ++ " "
+              refs := f.refs.push ("«" ++ text ++ "»", line) }
+          | .error e => scan (line + lines c) rest { f with code := f.code ++ blank c, errors := f.errors.push e }
+      else if (tag.splitOn "data-lean-").length > 1 then
+        scan line rest { f with errors := f.errors.push (line, s!"「<{tag}>」の書き方が決まりと違います。") }
+      else if tag == "code class=\"language-lean\"" then
         match upTo "</code>".toList rest with
         | none => { f with errors := f.errors.push (line, "コードブロックが閉じていません。") }
         | some (c, rest) =>

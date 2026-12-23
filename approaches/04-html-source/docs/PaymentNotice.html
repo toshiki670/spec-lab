@@ -79,7 +79,7 @@ theorem too_large_is_refused (m : Notice) (h : limit ≤ m.order ∨ limit ≤ m
 <pre><code class="language-lean">/-- `verify` は、通知の中身と署名を受け取り、署名が正しいかを返す。 -/
 def receive (verify : List Nat → List Nat → Bool) (expected : Notice)
     (bytes signature : List Nat) (s : State) : State :=
-  if verify bytes signature ∧ decode bytes = some expected then (next s .pay).getD s else s
+  if verify bytes signature ∧ decode bytes = some expected then (next s .«支払う»).getD s else s
 
 theorem bad_signature_changes_nothing (verify) (expected : Notice) (bytes signature : List Nat)
     (s : State) (h : verify bytes signature = false) :

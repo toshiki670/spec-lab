@@ -6,6 +6,9 @@ package HtmlSource
 /-- 設計書の検査の決まり。 -/
 lean_lib Rules
 
+/-- 本文の表と文を、Leanの定義と定理として読む決まり。 -/
+lean_lib Forms
+
 /-- 設計書から取り出したLean。`lake run verify` が毎回作り直す。 -/
 lean_lib Docs where
   srcDir := ".lake/from-docs"
