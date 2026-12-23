@@ -23,8 +23,11 @@ def Axis.valueNames (a : Axis) : List String :=
 /-- 場合の1つ。観点の順に、値が1つずつ並ぶ。 -/
 abbrev Case := List (String × String)
 
-def Design.cases (d : Design) : List Case :=
-  d.axes.foldr (init := [[]]) fun a rest => a.valueNames.flatMap fun v => rest.map ((a.name, v) :: ·)
+def casesOf : List Axis → List Case
+  | [] => [[]]
+  | a :: rest => a.valueNames.flatMap fun v => (casesOf rest).map ((a.name, v) :: ·)
+
+def Design.cases (d : Design) : List Case := casesOf d.axes
 
 def Rule.covers (r : Rule) (c : Case) : Bool :=
   r.conds.all fun k => (c.lookup k.axis).any k.values.contains
@@ -88,10 +91,15 @@ def Given.resolve (a : Axis) : Given → Option String
     | .choice _ => none
     | .number _ bs => (bs.find? fun b => b.upTo.all (n ≤ ·)).map (·.name)
 
-def Design.sampleCase (d : Design) (s : Sample) : Option Case :=
-  d.axes.mapM fun a => do
-    let g ← s.given.find? (·.axis == a.name)
-    return (a.name, ← g.resolve a)
+def caseOf (input : List Given) : List Axis → Option Case
+  | [] => some []
+  | a :: rest =>
+    match (input.find? (·.axis == a.name)).bind (·.resolve a), caseOf input rest with
+    | some v, some c => some ((a.name, v) :: c)
+    | _, _ => none
+
+/-- 具体的な値の組が、どの場合に当たるか。 -/
+def Design.toCase (d : Design) (input : List Given) : Option Case := caseOf input d.axes
 
 private def duplicated (xs : List String) : Bool := xs.eraseDups.length != xs.length
 
@@ -127,7 +135,7 @@ def Design.mistakes (d : Design) : List Problem :=
   let invariants := if d.invariants.isEmpty then [at_ d.title.line "不変条件が1つもありません。"]
     else d.invariants.flatMap fun r => conds r ++ out r.line r.out
   let samples := d.samples.flatMap fun s => out s.line s.out ++
-    if (d.sampleCase s).isSome && s.given.length == d.axes.length then []
+    if (d.toCase s.given).isSome && s.given.length == d.axes.length then []
     else [at_ s.line "適用例に、すべての観点を正しい値で1回ずつ書いてください。"]
   (if duplicated (d.axes.map (·.name)) then [at_ d.title.line "観点の名前が重複しています。"] else [])
     ++ axes ++ rules ++ invariants ++ samples
@@ -152,7 +160,7 @@ def Design.problems (d : Design) : List Problem :=
       return { kind := .violation, lines := i.line :: (d.matching c).map (·.line)
                text := s!"不変条件「{d.sentence i}」に反して、{d.caseLabel c}は「{o}」になっています。" }
     let samples := d.samples.filterMap fun s => do
-      let c ← d.sampleCase s
+      let c ← d.toCase s.given
       let o ← d.decide c
       guard (o != s.out)
       let given := "・".intercalate (s.given.map (·.label d))
