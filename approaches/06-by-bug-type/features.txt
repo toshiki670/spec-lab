@@ -1,0 +1,39 @@
+# 実装にある機能の一覧。機能を足したら、入口と「自分で決めたこと」を書く。
+# 印は、人が答えるまで [未決]。人が答えたら [よい] に変える。人の答えなしに [よい] と書かない。
+
+## はじめからある機能
+- [よい] 支払額、権限の表、返品の期限、10個の決まり（確かめた範囲は README.md）
+
+  guard::Role::購入者
+  guard::Role::店員
+  guard::Role::管理者
+  guard::State::受付
+  guard::State::支払済
+  guard::State::発送済
+  guard::State::取消
+  guard::State::返金済
+  guard::Op::支払う
+  guard::Op::発送する
+  guard::Op::取り消す
+  guard::Op::返金する
+  guard::Act::見る
+  guard::Act::操作
+  guard::authorize<'a>(user: &User, order: &'a mut Order, act: Act) -> Option<Permit<'a>>
+  guard::Permit::run(self) -> bool
+  guard::verify(signature_ok: bool, bytes: &[u8]) -> Option<Signed<'_>>
+  guard::Signed::bytes(&self) -> &[u8]
+  guard::Order::load(owner: u64, state: State) -> Self
+  guard::Order::state(&self) -> State
+  guard::Order::paid_by(&mut self, _notice: &Signed)
+  shop::perform(user: &User, order: &mut Order, act: Act) -> bool
+  shop::receive(signature_ok: bool, expected: (u64, u64), bytes: &[u8], order: &mut Order)
+  shop::encode(order: u64, amount: u64) -> Option<Vec<u8>>
+  shop::decode(bytes: &[u8]) -> Option<(u64, u64)>
+  shop::payment(items: &[(u64, u64)], rate: u64) -> u64
+  shop::refund(paid: u64, done: &mut u64, request: u64)
+  shop::Stock::receive(&mut self, n: u64)
+  shop::Stock::reserve(&mut self, n: u64)
+  shop::Stock::release(&mut self, n: u64)
+  shop::Stock::ship(&mut self, n: u64)
+  shop::can_return(defective: bool, sale: bool, days: u64) -> bool
+  shop::can_touch_post(user: &str, action: &str) -> bool

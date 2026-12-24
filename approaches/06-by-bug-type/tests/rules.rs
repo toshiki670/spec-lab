@@ -4,27 +4,61 @@
 
 use shop::guard::*;
 use shop::shop::*;
-use shop::words::{ACTS, EDGES, ROLES, Rng, STATES, act, role, state};
+use shop::words::{EDGES, ROLES, Rng, STATES, role, state};
 
 const TIMES: usize = 20_000;
 
+/// 決まりから見た、操作の働き。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Effect { 変えない, 支払い, 発送, 取消, 返金 }
+
+/// 新しい操作を足すと、ここに書くまでコンパイルできない。「_ =>」でまとめない。
+fn effect(act: Act) -> Effect {
+    match act {
+        Act::見る => Effect::変えない,
+        Act::操作(Op::支払う) => Effect::支払い,
+        Act::操作(Op::発送する) => Effect::発送,
+        Act::操作(Op::取り消す) => Effect::取消,
+        Act::操作(Op::返金する) => Effect::返金,
+    }
+}
+
+/// 試す操作の全部。足し忘れは check.py が見つける。
+fn acts(_rng: &mut Rng) -> Vec<Act> {
+    vec![Act::見る, Act::操作(Op::支払う), Act::操作(Op::発送する), Act::操作(Op::取り消す), Act::操作(Op::返金する)]
+}
+
+/// 決まりの検査に使う、受付の注文。持ち主は1番。
+fn new_order() -> Order { Order::load(1, State::受付) }
+
 /// 受付から始めて、無作為な人が無作為な操作を続ける。成功した操作の並びを返す。
-fn history(rng: &mut Rng) -> Vec<&'static str> {
-    let mut order = Order::load(1, State::受付);
+fn history(rng: &mut Rng) -> Vec<Act> {
+    let mut order = new_order();
     let mut done = vec![];
     for _ in 0..8 {
         let user = User { id: 1 + rng.below(2), role: role(ROLES[rng.index(3)]) };
-        let name = ACTS[1 + rng.index(4)];
-        if perform(&user, &mut order, act(name)) { done.push(name); }
+        let choices = acts(rng);
+        let act = choices[rng.index(choices.len())];
+        if perform(&user, &mut order, act) { done.push(act); }
     }
     done
 }
 
+/// 一度でも成功した操作を出す。全部の操作がここに出ているかは、check.py が確かめる。
+#[test]
+fn すべての操作を成功させて試している() {
+    let mut rng = Rng(9);
+    let mut names = std::collections::BTreeSet::new();
+    for _ in 0..TIMES { names.extend(history(&mut rng).iter().map(|a| format!("{a:?}"))); }
+    println!("成功した操作：{}", names.into_iter().collect::<Vec<_>>().join(" "));
+}
+
 #[test]
 fn 購入者は他人の注文に何もできない() {
-    for s in STATES { for a in ACTS {
+    let mut rng = Rng(6);
+    for s in STATES { for a in acts(&mut rng) {
         let user = User { id: 1, role: Role::購入者 };
-        assert!(!perform(&user, &mut Order::load(2, state(s)), act(a)), "{s} {a}");
+        assert!(!perform(&user, &mut Order::load(2, state(s)), a), "{s} {a:?}");
     } }
 }
 
@@ -33,7 +67,7 @@ fn 同じ注文を二度返金しない() {
     let mut rng = Rng(1);
     for _ in 0..TIMES {
         let done = history(&mut rng);
-        assert!(done.iter().filter(|a| **a == "返金する").count() <= 1, "{done:?}");
+        assert!(done.iter().filter(|a| effect(**a) == Effect::返金).count() <= 1, "{done:?}");
     }
 }
 
@@ -42,9 +76,9 @@ fn 支払っていない注文は発送も返金もしない() {
     let mut rng = Rng(2);
     for _ in 0..TIMES {
         let done = history(&mut rng);
-        let first = |name| done.iter().position(|a| *a == name);
-        for later in ["発送する", "返金する"] {
-            if let Some(i) = first(later) { assert!(first("支払う").is_some_and(|p| p < i), "{done:?}"); }
+        let first = |e| done.iter().position(|a| effect(*a) == e);
+        for later in [Effect::発送, Effect::返金] {
+            if let Some(i) = first(later) { assert!(first(Effect::支払い).is_some_and(|p| p < i), "{done:?}"); }
         }
     }
 }
