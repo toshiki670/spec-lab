@@ -1,0 +1,13 @@
+[package]
+name = "shop"
+version = "0.1.0"
+edition = "2024"
+
+# 種類1：動作の誤り。意図に関係なく誤りになりやすい書き方を、コンパイル時に止める。
+[lints.clippy]
+cast_possible_truncation = "deny" # 大きい数の桁を黙って落とす
+cast_sign_loss = "deny"
+float_arithmetic = "deny"         # 金額を小数で計算する
+
+[profile.release]
+overflow-checks = true            # 桁あふれを黙って通さない
